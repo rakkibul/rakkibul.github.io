@@ -675,7 +675,8 @@
     const { vw, vh, vertical } = S;
     // smooth scroll (frame-rate independent)
     if (S.content <= 0.75) S.target = 0;           // the gallery stays put until the page has settled in
-    const k = 1 - Math.pow(1 - 0.075, dt * 60);
+    // a finger drag follows the finger closely (like a phone's own scroll); wheel and flings glide softly
+    const k = 1 - Math.pow(1 - (S.touching ? 0.4 : 0.075), dt * 60);
     const prev = S.scroll;
     S.scroll += (S.target - S.scroll) * k;
     if (Math.abs(S.target - S.scroll) < 0.05) S.scroll = S.target;
@@ -971,7 +972,9 @@
   let drag = null;
   pv.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || e.target.closest("a, button, input, [data-nodrag]")) return;
-    drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId, onPreview: el.preview.contains(e.target), tap: e.target.closest("[data-tap]") };
+    drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId, onPreview: el.preview.contains(e.target), tap: e.target.closest("[data-tap]"),
+      touch: e.pointerType !== "mouse", v: 0, t: performance.now() };
+    S.touching = drag.touch;
     pv.setPointerCapture(e.pointerId);
   });
   pv.addEventListener("pointermove", (e) => {
@@ -981,17 +984,24 @@
     const d = S.vertical ? dy : (Math.abs(dx) > Math.abs(dy) ? dx : dy);
     drag.moved += Math.abs(d);
     if (drag.moved > 4) pv.classList.add("is-dragging");
-    nudge(d * (e.pointerType === "mouse" ? 1.4 : 1.8));
+    const step = d * (e.pointerType === "mouse" ? 1.4 : (S.touching ? 1 : 1.8));
+    // remember how fast the finger is moving, for the fling when it lifts
+    const now = performance.now(), dtm = Math.max(now - drag.t, 1);
+    drag.v = drag.v * 0.6 + (step / dtm) * 0.4; drag.t = now;
+    nudge(step);
   });
   const endDrag = (e) => {
     if (!drag) return;
     const wasClick = drag.moved < 6, endedOnPreview = drag.onPreview, tapEl = drag.tap;
-    pv.classList.remove("is-dragging"); drag = null;
+    // finger lifted mid-swipe: keep gliding in that direction and ease to a stop, like native phone scrolling
+    const fling = drag.touch && !wasClick && performance.now() - drag.t < 90 ? drag.v * 320 : 0;
+    pv.classList.remove("is-dragging"); drag = null; S.touching = false;
+    if (fling) S.target = clamp(S.target + clamp(fling / S.vh, -2.2, 2.2) * S.vh, 0, S.max);
     if (wasClick && endedOnPreview && S.content >= 1) goNext();
     if (wasClick && tapEl) tapEl.click();          // story pieces that react to a tap (the drag layer would swallow it)
   };
   pv.addEventListener("pointerup", endDrag);
-  pv.addEventListener("pointercancel", () => { drag = null; pv.classList.remove("is-dragging"); });
+  pv.addEventListener("pointercancel", () => { drag = null; S.touching = false; pv.classList.remove("is-dragging"); });
   addEventListener("keydown", (e) => {
     if (!S.open) return;
     const step = (S.vertical ? S.vh : S.vw) * 0.45;

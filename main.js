@@ -41,8 +41,9 @@ function createHero() {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: $("#webgl"), antialias: false, alpha: false, powerPreference: "high-performance" }); }
   catch (e) { return null; }
-  const dpr = Math.min(window.devicePixelRatio, 2);
   const isMobile = window.innerWidth < 760;
+  // phones: a slightly lower render resolution keeps scrolling smooth (the screen is small, it still looks sharp)
+  const dpr = Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2);
   renderer.setPixelRatio(dpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -170,8 +171,9 @@ function createHero() {
   const gtao = new GTAOPass(scene, camera, 1, 1);
   gtao.output = GTAOPass.OUTPUT.Default;
   gtao.blendIntensity = 1.0;
-  gtao.updateGtaoMaterial({ radius: 1.5, distanceExponent: 1.4, thickness: 1.6, scale: 1.8, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
-  gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+  const aoSamples = isMobile ? 8 : 16;   // half the shadow work on phones
+  gtao.updateGtaoMaterial({ radius: 1.5, distanceExponent: 1.4, thickness: 1.6, scale: 1.8, samples: aoSamples, distanceFallOff: 1, screenSpaceRadius: false });
+  gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: aoSamples });
   composer.addPass(gtao);
 
   const distortPass = new ShaderPass({

@@ -33,6 +33,9 @@ body {
   overflow-x: hidden;
 }
 body.is-loading { overflow: hidden; }
+/* the card zoom (opening a case study) scales #work far past the screen; clip it here so phones
+   never widen the page and shrink everything (clip, unlike hidden, keeps vertical scroll and sticky intact) */
+main { overflow-x: clip; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 ::selection { background: var(--blue); color: #fff; }
@@ -529,6 +532,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .logo { height: auto; font-size: 22px; }
   .header__actions { height: auto; }
   .header__tagline { display: none; }
+  /* phones: once you scroll, a soft fade of the page colour sits behind the logo and buttons, so the
+     text scrolling underneath never runs into "PROTTOY" (not over the dark hero/footer or a case study) */
+  .header::before {
+    content: ""; position: absolute; inset: 0 0 -22px; z-index: -1; pointer-events: none;
+    background: linear-gradient(var(--bg) 64%, transparent);
+    opacity: 0; transition: opacity .35s var(--ease);
+  }
+  .header.is-scrolled:not(.on-dark)::before { opacity: 1; }
+  body.is-project .header::before { opacity: 0; }
   .icon-btn { display: none; }
   .pill { height: 40px; padding: 0 16px; font-size: 11.5px; }
   .intro__grid { grid-template-columns: 1fr; }
