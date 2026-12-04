@@ -1273,116 +1273,32 @@ if (pallTitle) {
    ========================================================= */
 if (IS_HOME) {
   /* =========================================================
-     0. Showreel scenes — drawn once on canvas, reused as:
-        intro card slides (blue duotone), flying card texture,
-        and the full-colour reel slides
+     0. Showreel preview — the promo film plays silently on a loop in the intro card
+        (blue duotone), on the flying card and in the reel box, like Lusion's home reel.
+        Clicking the reel opens the full film with sound.
      ========================================================= */
-  const SCENE_W = 1600, SCENE_H = 1000;
-
-  function makeScene(i) {
-    const c = document.createElement("canvas");
-    c.width = SCENE_W; c.height = SCENE_H;
-    const x = c.getContext("2d");
-    const rr = (X, Y, W, H, R, fill) => { x.beginPath(); x.roundRect(X, Y, W, H, R); x.fillStyle = fill; x.fill(); };
-    const shadow = (on, blur = 60) => {
-      x.shadowColor = on ? "rgba(0,0,0,.35)" : "transparent";
-      x.shadowBlur = on ? blur : 0; x.shadowOffsetY = on ? blur / 2 : 0;
-    };
-    const bg = (a, b) => { const g = x.createLinearGradient(0, 0, SCENE_W, SCENE_H); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, SCENE_W, SCENE_H); };
-    const glow = (cx, cy, r, col) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, SCENE_W, SCENE_H); };
-    const phone = (X, Y, W, rot, accent, soft) => {
-      x.save(); x.translate(X, Y); x.rotate(rot);
-      const H = W * 2.05;
-      shadow(true); rr(-W / 2, -H / 2, W, H, W * 0.16, "#fff"); shadow(false);
-      const p = W * 0.07, iw = W - p * 2;
-      rr(-W / 2 + p, -H / 2 + p, iw, H * 0.36, W * 0.1, accent);
-      for (let k = 0; k < 3; k++) rr(-W / 2 + p, -H / 2 + p + H * 0.4 + k * H * 0.11, iw, H * 0.08, W * 0.05, soft);
-      rr(-W / 2 + p, H / 2 - p - H * 0.16, iw, H * 0.16, W * 0.08, accent);
-      x.restore();
-    };
-
-    switch (i % 5) {
-      case 0: // mobile banking screens
-        bg("#0016ec", "#7d8bff"); glow(1200, 150, 700, "rgba(255,255,255,.35)");
-        phone(470, 520, 270, -0.14, "#0016ec", "#e5e8ff");
-        phone(800, 500, 300, 0, "#ff6a8b", "#ffe3ea");
-        phone(1130, 520, 270, 0.14, "#18b47b", "#dff7ec");
-        break;
-      case 1: { // web app window with chart
-        bg("#ff7a59", "#ffd3a8"); glow(300, 900, 700, "rgba(255,255,255,.4)");
-        shadow(true, 80); rr(250, 170, 1100, 680, 28, "#fff"); shadow(false);
-        rr(250, 170, 1100, 56, [28, 28, 0, 0], "#f4f1ee");
-        ["#ff5f57", "#febc2e", "#28c840"].forEach((col, k) => { x.beginPath(); x.arc(290 + k * 30, 198, 9, 0, 7); x.fillStyle = col; x.fill(); });
-        rr(280, 250, 220, 570, 18, "#fff4ee");
-        for (let k = 0; k < 6; k++) rr(305, 280 + k * 60, 170, 28, 8, k === 1 ? "#ff7a59" : "#ffe2d6");
-        rr(530, 250, 790, 360, 18, "#fff4ee");
-        const hs = [.45, .7, .55, .9, .62, .8, .5, .95];
-        hs.forEach((h, k) => rr(570 + k * 92, 580 - h * 290, 56, h * 290, 10, k === 6 ? "#ff7a59" : "#ffc2ac"));
-        for (let k = 0; k < 3; k++) rr(530 + k * 270, 640, 250, 180, 18, k === 0 ? "#ff7a59" : "#ffe2d6");
-        break;
-      }
-      case 2: { // dark analytics dashboard
-        bg("#0d0f22", "#2c2f63"); glow(1250, 250, 600, "rgba(123,92,255,.55)"); glow(300, 850, 600, "rgba(0,212,255,.35)");
-        const card = (X, Y, W, H) => { rr(X, Y, W, H, 22, "rgba(255,255,255,.08)"); x.strokeStyle = "rgba(255,255,255,.18)"; x.lineWidth = 2; x.stroke(); };
-        card(180, 160, 380, 220); card(610, 160, 380, 220); card(1040, 160, 380, 220); card(180, 430, 1240, 420);
-        ["#7b5cff", "#00d4ff", "#ff6aa2"].forEach((col, k) => { rr(220 + k * 430, 210, 140, 22, 8, "rgba(255,255,255,.5)"); rr(220 + k * 430, 260, 220, 60, 12, col); });
-        x.beginPath(); x.moveTo(230, 760);
-        [[400, 640], [560, 700], [720, 560], [880, 610], [1040, 500], [1200, 540], [1370, 470]].forEach(([a, b]) => x.lineTo(a, b));
-        x.strokeStyle = "#00d4ff"; x.lineWidth = 10; x.lineJoin = "round"; x.stroke();
-        x.lineTo(1370, 820); x.lineTo(230, 820); x.closePath();
-        const g = x.createLinearGradient(0, 470, 0, 820); g.addColorStop(0, "rgba(0,212,255,.35)"); g.addColorStop(1, "rgba(0,212,255,0)"); x.fillStyle = g; x.fill();
-        break;
-      }
-      case 3: { // design tool canvas
-        bg("#18b47b", "#c6f3dd"); glow(800, 500, 800, "rgba(255,255,255,.35)");
-        shadow(true, 80); rr(160, 140, 1280, 720, 26, "#f7f8fa"); shadow(false);
-        rr(160, 140, 260, 720, [26, 0, 0, 26], "#fff");
-        for (let k = 0; k < 9; k++) rr(190, 190 + k * 66, k % 3 === 0 ? 200 : 170, 30, 8, k === 2 ? "#18b47b" : "#e7ecef");
-        rr(1180, 140, 260, 720, [0, 26, 26, 0], "#fff");
-        for (let k = 0; k < 7; k++) rr(1210, 190 + k * 80, 200, 44, 10, "#eef2f4");
-        shadow(true, 40); rr(560, 230, 230, 470, 30, "#fff"); rr(830, 300, 230, 470, 30, "#fff"); shadow(false);
-        rr(580, 250, 190, 170, 20, "#18b47b"); rr(850, 320, 190, 170, 20, "#7b5cff");
-        for (let k = 0; k < 3; k++) { rr(580, 440 + k * 60, 190, 36, 10, "#e3f5ec"); rr(850, 510 + k * 60, 190, 36, 10, "#ece8ff"); }
-        x.strokeStyle = "#0016ec"; x.lineWidth = 4; x.setLineDash([14, 10]); x.strokeRect(820, 290, 250, 490); x.setLineDash([]);
-        break;
-      }
-      default: { // app icon wall
-        bg("#ff4d6d", "#ffb3c1"); glow(800, 500, 700, "rgba(255,255,255,.35)");
-        x.save(); x.translate(800, 500); x.rotate(-0.22);
-        const cols = ["#0016ec", "#fff", "#111", "#7b5cff", "#ffd166", "#18b47b"];
-        for (let r = -3; r <= 3; r++) for (let q = -5; q <= 5; q++) {
-          const col = cols[Math.abs(r * 7 + q * 3) % cols.length];
-          shadow(true, 30); rr(q * 170 - 70, r * 170 - 70, 140, 140, 36, col); shadow(false);
-          x.beginPath(); x.arc(q * 170, r * 170, 26, 0, 7); x.fillStyle = col === "#fff" ? "#ff4d6d" : "rgba(255,255,255,.85)"; x.fill();
-        }
-        x.restore();
-      }
-    }
-    return c;
-  }
-
-  const scenes = Array.from({ length: 5 }, (_, i) => makeScene(i));
-  const sceneURLs = scenes.map((c) => c.toDataURL("image/jpeg", 0.86));
-
+  const PREVIEW_SRC = "assets/reel/preview.mp4?v=1";
   const introCard = $("#introCard");
   const reelMedia = $("#reelMedia");
-  const fillSlides = (box) => sceneURLs.forEach((url, i) => {
-    const img = new Image(); img.src = url; img.alt = ""; img.className = "slide" + (i === 0 ? " is-active" : "");
-    box.appendChild(img);
-  });
-  fillSlides(introCard);
-  fillSlides(reelMedia);
-
-  let cardIndex = 0, reelIndex = 0, cardFrozen = false;
-  const show = (box, i) => $$(".slide", box).forEach((s, k) => s.classList.toggle("is-active", k === i));
-  setInterval(() => { if (!cardFrozen) show(introCard, (cardIndex = (cardIndex + 1) % scenes.length)); }, 900);
-
-  let reelHover = false, reelTimer = 0;
-  const reelTick = () => {
-    show(reelMedia, (reelIndex = (reelIndex + 1) % scenes.length));
-    reelTimer = setTimeout(reelTick, reelHover ? 650 : 2200);
+  const makePreview = (box) => {
+    const v = document.createElement("video");
+    v.className = "slide is-active";
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.autoplay = true;
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true");
+    v.preload = "auto"; v.poster = "assets/reel/poster.jpg?v=2"; v.src = PREVIEW_SRC;
+    box.appendChild(v);
+    return v;
   };
-  reelTimer = setTimeout(reelTick, 2200);
+  const cardVideo = makePreview(introCard);
+  const reelVideo = makePreview(reelMedia);
+  const tryPlay = (v) => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+  // play only while on screen (saves battery); some phones need a tap before muted video may start
+  const previewIO = new IntersectionObserver((entries) => entries.forEach((e) => {
+    const v = e.target.querySelector("video");
+    if (v) e.isIntersecting ? tryPlay(v) : v.pause();
+  }), { rootMargin: "200px" });
+  previewIO.observe(introCard); previewIO.observe(reelMedia);
+  addEventListener("pointerdown", () => [cardVideo, reelVideo].forEach((v) => { if (v.paused) tryPlay(v); }), { once: true, passive: true });
 
   // ticker text for the reel edges
   $$(".ticker__track").forEach((t) => { t.innerHTML = Array(16).fill("<span><b>▶▶▶</b>PLAY REEL</span>").join(""); });
@@ -1582,10 +1498,10 @@ if (IS_HOME) {
     r.setPixelRatio(Math.min(devicePixelRatio, 2));
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(30, 1, 1, 10000);
-    const textures = scenes.map((c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
+    const tex = new THREE.VideoTexture(cardVideo); tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.ShaderMaterial({
       transparent: true,
-      uniforms: { uTex: { value: textures[0] }, uDuo: { value: 1 }, uBend: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) }, uRadius: { value: 18 } },
+      uniforms: { uTex: { value: tex }, uDuo: { value: 1 }, uBend: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) }, uRadius: { value: 18 } },
       vertexShader: `
         uniform float uBend; uniform vec2 uSize; varying vec2 vUv;
         void main(){
@@ -1623,7 +1539,6 @@ if (IS_HOME) {
 
     const lerp = (a, b, t) => a + (b - a) * t;
     return {
-      setTexture(i) { mat.uniforms.uTex.value = textures[i]; },
       render(p) {
         const a = introCard.getBoundingClientRect(), b = reelPanel.getBoundingClientRect();
         const t = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
@@ -1647,8 +1562,8 @@ if (IS_HOME) {
   const setFlight = (p) => {
     if (!flyer) { reel.classList.toggle("is-arrived", p > 0.5); return; }
     const inFlight = p > 0.001 && p < 0.999;
-    if (inFlight && !flying) { cardFrozen = true; flyer.setTexture(cardIndex); show(reelMedia, (reelIndex = cardIndex)); }
-    if (!inFlight && p <= 0.001) cardFrozen = false;
+    // the reel box picks the film up at the same moment the flying card shows, so the landing is seamless
+    if (inFlight && !flying) { tryPlay(cardVideo); try { reelVideo.currentTime = cardVideo.currentTime; } catch (e) {} tryPlay(reelVideo); }
     flying = inFlight;
     flyerCanvas.classList.toggle("is-on", inFlight);
     introCard.style.visibility = p > 0.001 ? "hidden" : "visible";
@@ -1669,12 +1584,9 @@ if (IS_HOME) {
     .fromTo("#reelRight", { xPercent: -40, opacity: 0.25 }, { xPercent: 0, opacity: 1, ease: "none" }, 0)
     .fromTo(".reel__play", { scale: 0.3, opacity: 0 }, { scale: 1, opacity: 1, ease: "none" }, 0.55);
 
-  // hover: faster clip cycling + "PLAY REEL" tickers on the edges
-  reel.addEventListener("pointerenter", () => {
-    reel.classList.add("is-hover"); reelHover = true;
-    clearTimeout(reelTimer); reelTimer = setTimeout(reelTick, 300);
-  });
-  reel.addEventListener("pointerleave", () => { reel.classList.remove("is-hover"); reelHover = false; });
+  // hover: "PLAY REEL" tickers on the edges
+  reel.addEventListener("pointerenter", () => reel.classList.add("is-hover"));
+  reel.addEventListener("pointerleave", () => reel.classList.remove("is-hover"));
 
   // Full-screen showreel, like Lusion's: clicking the reel fades in a black layer, the film fills the screen,
   // a white ✕ cursor follows the mouse (grows with speed, spins as it moves, shrinks over the controls),
@@ -1683,7 +1595,7 @@ if (IS_HOME) {
     const ov = document.createElement("div"); ov.className = "reelov"; ov.setAttribute("aria-hidden", "true");
     const X = `<svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M8 8 28 28M28 8 8 28" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
     ov.innerHTML = `
-      <video class="reelov__video" playsinline preload="none" poster="assets/reel/poster.jpg"></video>
+      <video class="reelov__video" playsinline preload="none" poster="assets/reel/poster.jpg?v=2"></video>
       <div class="reelov__controls">
         <button class="reelov__btn reelov__toggle" type="button">PAUSE</button>
         <div class="reelov__bar" role="slider" aria-label="Seek"><i class="reelov__bg"></i><i class="reelov__fill"></i></div>
@@ -1723,7 +1635,7 @@ if (IS_HOME) {
     const show = () => {
       if (open) return;
       open = true; act = 0; rotR = 0; spin = spinV = 0; last = 0;
-      if (!video.src) video.src = "assets/reel/showreel.mp4";
+      if (!video.src) video.src = "assets/reel/showreel.mp4?v=2";   // the Promo v-01 showreel
       video.currentTime = 0; fill.style.width = "0%"; toggleBtn.textContent = "PAUSE";
       ov.setAttribute("aria-hidden", "false"); ov.classList.add("is-open");
       lenis?.stop(); ambient.duck(1);

@@ -63,7 +63,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .reelov { position: fixed; inset: 0; z-index: 150; background: #000; display: none; opacity: 0; font-size: clamp(14px, 1vw, 20px); color: #fff; }
 .reelov.is-open { display: block; }
 @media (hover: hover) { .reelov, .reelov * { cursor: none; } }
-.reelov__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.reelov__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }   /* the promo has text: always show the whole frame */
 .reelov::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 28vh; pointer-events: none;
   background: linear-gradient(to top, rgba(0, 0, 0, .55), transparent); }   /* keeps the white controls readable on bright frames */
 .reelov__controls { z-index: 1; }
