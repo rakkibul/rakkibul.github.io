@@ -195,6 +195,8 @@ function createHero() {
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
+  const FLUID_MELT = false;               // true = the cursor melts the shapes (old look); false = solid shapes
+  distortPass.enabled = FLUID_MELT;
   composer.addPass(distortPass);
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.12, 0.4, 0.96);
   composer.addPass(bloom);
@@ -289,7 +291,8 @@ function createHero() {
     instanced.forEach((x) => { x.im.count = x.used; });
 
     cursorBody = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0, 60));
-    world.createCollider(R.ColliderDesc.ball(1.1), cursorBody);
+    // a tall capsule along the depth axis, so the cursor hits toys at every depth, not only the front ones
+    world.createCollider(R.ColliderDesc.capsule(3.2, isMobile ? 1.0 : 1.3).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }), cursorBody);
   };
   const physicsReady = initPhysics().catch((e) => { console.warn("Physics failed to load", e); });
 
@@ -337,7 +340,8 @@ function createHero() {
     time += h;
     if (inside) {
       if (fresh) { mousePrev.copy(mouseWorld); fresh = false; }
-      mouseVel.copy(mouseWorld).sub(mousePrev);
+      // smoothed swipe speed: the push builds and eases instead of hitting in jolts
+      mouseVel.lerp(tmp.copy(mouseWorld).sub(mousePrev), 0.35);
       cursorBody.setNextKinematicTranslation({ x: mouseWorld.x, y: mouseWorld.y, z: 0 });
     } else {
       mouseVel.set(0, 0, 0);
@@ -358,11 +362,18 @@ function createHero() {
         const u = THREE.MathUtils.clamp(tmp.copy(pos).sub(mousePrev).dot(seg) / segLen2, 0, 1);
         closest.copy(mousePrev).addScaledVector(seg, u);
         const dist = tmp.copy(pos).sub(closest).setZ(0).length();
-        const reach = 2.2;
+        const reach = 2.6;
         if (dist < reach) {
           const f = (reach - dist) / reach;
-          b.rb.applyImpulse({ x: mouseVel.x * m * f * 2.2, y: mouseVel.y * m * f * 2.2, z: 0 }, true);
-          b.rb.applyTorqueImpulse({ x: -mouseVel.y * m * f * 0.8, y: mouseVel.x * m * f * 0.8, z: 0 }, true);
+          b.rb.applyImpulse({ x: mouseVel.x * m * f * 2.8, y: mouseVel.y * m * f * 2.8, z: 0 }, true);
+          b.rb.applyTorqueImpulse({ x: -mouseVel.y * m * f * 0.95, y: mouseVel.x * m * f * 0.95, z: 0 }, true);
+        }
+        // toys right around the cursor make room for it, even when the cursor is still
+        const near = tmp.copy(pos).sub(mouseWorld).setZ(0), nd = near.length(), room = 2.3;
+        if (nd < room && nd > 1e-3) {
+          const f = (room - nd) / room;
+          near.multiplyScalar((f * f * 0.45 * m) / nd);
+          b.rb.applyImpulse({ x: near.x, y: near.y, z: -f * f * 0.15 * m }, true);
         }
       }
     }
@@ -395,7 +406,8 @@ function createHero() {
     if (!reduceMotion) step(dt);
 
     // feed the cursor into the fluid: several splats along the path so fast swipes stay continuous
-    if (inside && moved) {
+    // (switched off: the shapes stay solid on hover instead of melting; the cursor still pushes them)
+    if (FLUID_MELT && inside && moved) {
       const dx = uvNow.x - uvPrev.x, dy = uvNow.y - uvPrev.y;
       if (!fresh && (dx || dy)) {
         const n = Math.min(8, Math.ceil(Math.hypot(dx * aspect, dy) / 0.02));
@@ -407,7 +419,7 @@ function createHero() {
       moved = false;
     }
     uvPrev.copy(uvNow);
-    fluidStep(dt);
+    if (FLUID_MELT) fluidStep(dt);
 
     distortPass.uniforms.uVel.value = velocity.read.texture;
     distortPass.uniforms.uDye.value = dye.read.texture;
@@ -661,9 +673,13 @@ const uiSound = (() => {
     const wet = ctx.createGain(); wet.gain.value = 0.18;
     out.connect(soft); soft.connect(dry).connect(ctx.destination); soft.connect(room).connect(wet).connect(ctx.destination);
   };
-  const unlock = () => { init(); if (ctx.state !== "running") ctx.resume(); };
-  addEventListener("pointerdown", unlock, true); addEventListener("keydown", unlock, true);
+  const unlock = () => { init(); if (ctx.state !== "running") ctx.resume().catch(() => {}); };
+  // Get the sound engine ready as soon as the page opens. Where the browser allows it (e.g. Chrome after a
+  // click on the previous page of this site), hover sounds work right away with no extra click.
+  try { unlock(); } catch (e) {}
+  ["pointerdown", "pointerup", "mousedown", "keydown", "click"].forEach((ev) => addEventListener(ev, unlock, true));
   addEventListener("touchend", unlock, { capture: true, passive: true });   // iPhones only allow sound after a finished tap
+  addEventListener("pageshow", unlock);                                       // coming back with the Back button
   const ready = () => ctx && ctx.state === "running" && !document.hidden;
   // one bubble: pitch rises from f to f*rise with a smooth swell and fade
   const bubble = (f, rise, dur, vol, delay = 0) => {
@@ -681,7 +697,8 @@ const uiSound = (() => {
   };
   const target = (el) => el?.closest?.("a, button, [role='button'], .project__media, .reel__panel, .reelov__bar, input[type='email']");
   document.addEventListener("pointerover", (e) => {
-    if (e.pointerType !== "mouse" || !ready()) return;
+    if (e.pointerType !== "mouse") return;
+    if (!ready()) { if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {}); return; }   // allowed already? wake up
     const el = target(e.target);
     if (!el || el === hovered) return;
     hovered = el;
@@ -717,6 +734,7 @@ const uiSound = (() => {
     if (lastType === "mouse" || !target(e.target)) return;   // Safari's click has no pointerType, so use the press
     whenReady(() => setTimeout(play.pop, 40));
   }, true);   // capture: some buttons stop their click from bubbling (menu, reel controls)
+  play.state = () => ctx && ctx.state;   // for testing
   return play;
 })();
 if (location.search.includes("debug")) window.__uiSound = uiSound;
@@ -1277,7 +1295,8 @@ if (IS_HOME) {
         (blue duotone), on the flying card and in the reel box, like Lusion's home reel.
         Clicking the reel opens the full film with sound.
      ========================================================= */
-  const PREVIEW_SRC = "assets/reel/preview.mp4?v=1";
+  // full HD on desktop; a lighter 720p copy on phones (the box is small there, so it looks just as sharp)
+  const PREVIEW_SRC = innerWidth < 760 ? "assets/reel/preview-m.mp4?v=1" : "assets/reel/preview.mp4?v=2";
   const introCard = $("#introCard");
   const reelMedia = $("#reelMedia");
   const makePreview = (box) => {
@@ -1293,11 +1312,15 @@ if (IS_HOME) {
   const reelVideo = makePreview(reelMedia);
   const tryPlay = (v) => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
   // play only while on screen (saves battery); some phones need a tap before muted video may start
+  const onScreen = new Set();
   const previewIO = new IntersectionObserver((entries) => entries.forEach((e) => {
     const v = e.target.querySelector("video");
-    if (v) e.isIntersecting ? tryPlay(v) : v.pause();
+    if (!v) return;
+    if (e.isIntersecting) { onScreen.add(v); tryPlay(v); } else { onScreen.delete(v); v.pause(); }
   }), { rootMargin: "200px" });
   previewIO.observe(introCard); previewIO.observe(reelMedia);
+  // safety net: a fast jump-scroll can leave an on-screen preview paused, so nudge it back on
+  setInterval(() => { if (!document.hidden) onScreen.forEach((v) => { if (v.paused) tryPlay(v); }); }, 1000);
   addEventListener("pointerdown", () => [cardVideo, reelVideo].forEach((v) => { if (v.paused) tryPlay(v); }), { once: true, passive: true });
 
   // ticker text for the reel edges
@@ -1635,7 +1658,7 @@ if (IS_HOME) {
     const show = () => {
       if (open) return;
       open = true; act = 0; rotR = 0; spin = spinV = 0; last = 0;
-      if (!video.src) video.src = "assets/reel/showreel.mp4?v=2";   // the Promo v-01 showreel
+      if (!video.src) video.src = "assets/reel/showreel.mp4?v=3";   // the Promo v-01 showreel
       video.currentTime = 0; fill.style.width = "0%"; toggleBtn.textContent = "PAUSE";
       ov.setAttribute("aria-hidden", "false"); ov.classList.add("is-open");
       lenis?.stop(); ambient.duck(1);
