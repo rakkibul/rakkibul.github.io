@@ -341,6 +341,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   display: flex; align-items: center; justify-content: center; gap: clamp(16px, 3vw, 48px);
   color: #fff;
   font-size: clamp(48px, 9vw, 150px); font-weight: 400; letter-spacing: -0.04em;
+  /* a soft shade behind the words keeps PLAY ▶ REEL readable on the light slides too */
+  background: radial-gradient(55% 40% at 50% 50%, rgba(8, 10, 28, .32), transparent 72%);
+  text-shadow: 0 2px 24px rgba(8, 10, 28, .35);
 }
 .reel__word { display: inline-block; }
 .reel__play {
@@ -488,20 +491,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .footer__cols a:hover { color: #fff; transform: translateX(6px); }
 .footer__cols p { color: rgba(255,255,255,.75); }
 .footer__label { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.45) !important; margin-bottom: 12px; }
-.newsletter__field {
-  display: flex; align-items: center;
-  height: 52px; padding: 0 6px 0 20px; border-radius: 99px;
-  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+/* footer availability card: open-to-work status, live local time in Rajshahi, résumé button */
+.status__line { display: flex; align-items: center; gap: 10px; color: #fff !important; font-size: clamp(18px, 1.5vw, 24px); font-weight: 500; line-height: 1.2; }
+.status__dot { position: relative; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #3ddc84; }
+.status__dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #3ddc84; animation: statusPulse 2s ease-out infinite; }
+@keyframes statusPulse { from { transform: scale(1); opacity: .7; } to { transform: scale(3); opacity: 0; } }
+.status__time { margin-top: 8px; font-family: var(--mono); font-size: 13px; letter-spacing: .04em; }
+.footer__cols .status__cv {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; height: 46px; padding: 0 20px; border-radius: 99px;
+  background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; letter-spacing: .02em;
+  transition: background .3s, color .3s, transform .4s var(--ease);
 }
-.newsletter__field input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #fff; font: inherit; }
-.newsletter__field input::placeholder { color: rgba(255,255,255,.4); }
-.newsletter__field button {
-  width: 40px; height: 40px; border-radius: 50%; background: #fff; color: var(--ink);
-  transition: transform .4s var(--ease);
-}
-.newsletter__field button:hover { transform: rotate(-45deg); }
-.newsletter__ok { display: none; margin-top: 10px; font-size: 14px; }
-.newsletter.is-done .newsletter__ok { display: block; }
+.footer__cols .status__cv:hover { background: var(--blue); color: #fff; transform: none; }
 .footer__word {
   margin-top: clamp(24px, min(6vw, 4vh), 96px);
   font-size: clamp(56px, min(18.5vw, 30vh), 340px); font-weight: 600; line-height: .8; letter-spacing: -0.06em;  /* fits the panel width and the screen height */
@@ -533,7 +534,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .intro__grid { grid-template-columns: 1fr; }
   .work__head { flex-direction: column; align-items: flex-start; }
   .footer__cols { grid-template-columns: 1fr 1fr; }
-  .newsletter { grid-column: 1 / -1; }
+  .status { grid-column: 1 / -1; }
   .markers span:nth-child(2), .markers span:nth-child(4) { visibility: hidden; }
 }
 @media (min-width: 901px) and (max-height: 800px) {          /* short laptop screens: keep the footer title clear of the header */

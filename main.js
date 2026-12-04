@@ -18,6 +18,14 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 $("#year").textContent = new Date().getFullYear();
 
+// footer availability card: live local time in Rajshahi (Asia/Dhaka), so visitors abroad see the hour there
+const clockEl = $(".status__clock");
+if (clockEl) {
+  const fmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Dhaka" });
+  const tickClock = () => { clockEl.textContent = `${fmt.format(new Date())} · GMT+6`; };
+  tickClock(); setInterval(tickClock, 20000);
+}
+
 // which page this is: the home page has the 3D hero; projects.html only shares the header, cards and footer
 const IS_HOME = !!document.getElementById("heroPanel");
 
@@ -259,7 +267,8 @@ function createHero() {
         (Math.random() * 2 - 1) * halfH * 1.05,
         -2.5 + Math.random() * 4
       );
-      const start = home.clone().add(new THREE.Vector3(0, -halfH * 3 - Math.random() * 6, Math.random() * 4));
+      // each toy starts just below the panel and rises into place (close enough that the hero fills quickly)
+      const start = home.clone().add(new THREE.Vector3(0, -halfH * 1.3 - Math.random() * 2.5, Math.random() * 4));
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
       const rb = world.createRigidBody(
         R.RigidBodyDesc.dynamic().setTranslation(start.x, start.y, start.z).setRotation(quatFrom(q))
@@ -410,6 +419,7 @@ function createHero() {
 
   return {
     start() {
+      if (running) return;                       // called once by the loader; safe to call again
       running = true;
       if (reduceMotion) physicsReady.then(() => { bodies.forEach((b) => b.rb.setTranslation({ x: b.home.x, y: b.home.y, z: b.home.z }, true)); for (let i = 0; i < 120; i++) physicsTick(); syncMeshes(); });
     },
@@ -653,6 +663,7 @@ const uiSound = (() => {
   };
   const unlock = () => { init(); if (ctx.state !== "running") ctx.resume(); };
   addEventListener("pointerdown", unlock, true); addEventListener("keydown", unlock, true);
+  addEventListener("touchend", unlock, { capture: true, passive: true });   // iPhones only allow sound after a finished tap
   const ready = () => ctx && ctx.state === "running" && !document.hidden;
   // one bubble: pitch rises from f to f*rise with a smooth swell and fade
   const bubble = (f, rise, dur, vol, delay = 0) => {
@@ -678,10 +689,34 @@ const uiSound = (() => {
     el.matches(".project__media") ? play.ting() : play.tick();
   });
   document.addEventListener("pointerout", (e) => { if (hovered && !hovered.contains(e.relatedTarget)) hovered = null; });
+  const hoverSound = (el) => (el.matches(".project__media") ? play.ting() : play.tick());
+  const whenReady = (fn) => { if (!ctx) return; ctx.state !== "running" ? ctx.resume().then(fn).catch(() => {}) : fn(); };
+  // mouse: a press pops right away
   document.addEventListener("pointerdown", (e) => {
-    if (!target(e.target)) return;
-    if (ctx && ctx.state !== "running") ctx.resume().then(play.pop).catch(() => {}); else if (ctx) play.pop();
+    if (e.pointerType !== "mouse" || !target(e.target)) return;
+    whenReady(play.pop);
   });
+  // phones have no cursor, so the finger does what the cursor does: touching something plays its
+  // hover sound, sliding the finger onto another button/card plays that one's, and a tap pops
+  let touched = null, lastType = "mouse";
+  document.addEventListener("pointerdown", (e) => {
+    lastType = e.pointerType || "mouse";
+    if (e.pointerType === "mouse") return;
+    const el = target(e.target); touched = el;
+    if (el) whenReady(() => hoverSound(el));
+  });
+  document.addEventListener("touchmove", (e) => {
+    const t = e.touches[0]; if (!t || !ready()) return;
+    const el = target(document.elementFromPoint(t.clientX, t.clientY));
+    if (!el || el === touched) return;
+    touched = el;
+    const now = performance.now(); if (now - last < 90) return; last = now;
+    hoverSound(el);
+  }, { passive: true });
+  document.addEventListener("click", (e) => {
+    if (lastType === "mouse" || !target(e.target)) return;   // Safari's click has no pointerType, so use the press
+    whenReady(() => setTimeout(play.pop, 40));
+  }, true);   // capture: some buttons stop their click from bubbling (menu, reel controls)
   return play;
 })();
 if (location.search.includes("debug")) window.__uiSound = uiSound;
@@ -1428,6 +1463,8 @@ if (IS_HOME) {
     tl.to(prog, { p: v / 100, duration: reduceMotion ? 0.02 : 0.3, ease: "power2.out", onUpdate: () => { setBar(prog.p); count.v = prog.p * 100; } }, at);
   });
   tl.add(() => {}, "+=0.55")
+    // the 3D toys start rising now, hidden behind the loader, so the hero is already filling when the window opens
+    .add(() => hero?.start())
     // the bar breaks in two: the left part swings up into the stem, the right part folds into the bowl
     .to(lbTrack, { opacity: 0, duration: 0.3 })
     .to(pieceA, { x: () => lg().cx - 2.3 * lg().s, y: () => lg().cy - 0.5 * lg().s, rotation: 90, duration: 0.8, ease: "expo.inOut" }, "<")

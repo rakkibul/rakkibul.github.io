@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Page not found — Prottoy</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png" />
+  <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet" />
+  <style>
+    /* GitHub Pages shows this page for any address that does not exist on the site */
+    :root { --bg: #eef0fb; --ink: #0b0b10; --blue: #0016ec; }
+    * { box-sizing: border-box; margin: 0; }
+    body { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--ink);
+      font-family: "General Sans", system-ui, sans-serif; }
+    .wrap { width: min(760px, 100%); }
+    .mark { display: inline-flex; align-items: center; gap: .35em; font-weight: 600; font-size: 22px; letter-spacing: .02em; color: var(--ink); text-decoration: none; }
+    .mark i { width: .72em; height: .72em; background: var(--ink); clip-path: polygon(11% 5.3%, 89% 5.3%, 89% 60%, 41% 60%, 41% 94.7%, 11% 94.7%); }
+    h1 { margin-top: 48px; font-size: clamp(96px, 22vw, 220px); font-weight: 500; line-height: .85; letter-spacing: -0.05em; }
+    p { margin-top: 24px; max-width: 30em; font-size: clamp(17px, 1.6vw, 21px); line-height: 1.45; font-weight: 500; }
+    .actions { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn { display: inline-flex; align-items: center; height: 52px; padding: 0 26px; border-radius: 99px; font-weight: 600; font-size: 14px;
+      letter-spacing: .02em; text-decoration: none; text-transform: uppercase; transition: transform .3s, background .3s, color .3s; }
+    .btn--dark { background: var(--ink); color: #fff; }
+    .btn--dark:hover { background: var(--blue); }
+    .btn--light { background: #fff; color: var(--ink); }
+    .btn--light:hover { background: var(--ink); color: #fff; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="mark" href="/" aria-label="Prottoy home"><i></i>PROTTOY</a>
+    <h1>404</h1>
+    <p>This page doesn't exist. It may have moved, or the link has a typo. My work is one click away.</p>
+    <div class="actions">
+      <a class="btn btn--dark" href="/">Back to home</a>
+      <a class="btn btn--light" href="/projects.html">See all projects</a>
+    </div>
+  </main>
+</body>
+</html>
