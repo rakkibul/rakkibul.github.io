@@ -539,6 +539,8 @@
     fwdHold: 0, backHold: 0, goingNext: false, prev: 0, hoverN: 0, hoverP: 0,
   };
   let items = [], tl = null, raf = 0, last = 0, pushed = false;
+  let relayoutT = 0;
+  const relayoutSoon = () => { clearTimeout(relayoutT); relayoutT = setTimeout(() => { if (S.open && S.vertical) layout(); }, 60); };
 
   function setProject(i) {
     const p = P[i], n = P[(i + 1) % P.length];
@@ -574,7 +576,12 @@
       let video = null;
       if (kind === "text") {
         inner.innerHTML = s.html;
-        inner.querySelectorAll("img").forEach((im) => { im.decoding = "async"; });
+        inner.querySelectorAll("img").forEach((im) => {
+          im.decoding = "async";
+          // phones: a chapter's height is measured from its content, so a picture that arrives later
+          // must re-measure the page, or it would spill over the text and blocks around it
+          if (!im.complete) im.addEventListener("load", relayoutSoon, { once: true });
+        });
       } else if (kind === "video") {
         video = document.createElement("video");
         Object.assign(video, { muted: true, loop: true, playsInline: true, preload: "metadata", poster: s.poster || "" });
@@ -622,6 +629,7 @@
     } else {
       const pad = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pad")) || 16;
       const gap = 16;
+      S.metaTop = el.meta.offsetTop;
       el.prevBtn.style.top = el.meta.offsetTop - 44 + "px";   // on phones the previous-project link sits first, above the title
       let yPos = el.meta.offsetTop + el.meta.offsetHeight + 56;
       items.forEach((it) => {
@@ -796,6 +804,13 @@
     el.prevBtn.style.pointerEvents = pb > 0.5 ? "auto" : "none";
     el.prevBtn.style.transform = vertical ? `translate3d(0,${-S.scroll + (1 - T) * 30}px,0)` : `translate3d(${x / 3}px,${(1 - T) * 30}px,0)`;
     el.prevBar.style.transform = `scaleX(${Math.max(S.hoverP, S.prev)})`;
+    // phones: text and pictures fade out softly as they slide under the logo and buttons (no coloured band);
+    // --mk moves the fade edge with each moving block so it always sits at the same place on screen
+    if (vertical) {
+      const mm = Math.round(S.scroll - (S.metaTop || 0)), mp = Math.round(S.scroll - (1 - T) * 30 - ((S.metaTop || 0) - 44));
+      if (mm !== S.mkMeta) { S.mkMeta = mm; el.meta.style.setProperty("--mk", mm + "px"); }
+      if (mp !== S.mkPrev) { S.mkPrev = mp; el.prevBtn.style.setProperty("--mk", mp + "px"); }
+    }
 
     // header BACK button
     const u = fit(c, 0, 0.5, 0, 1, expoOut);

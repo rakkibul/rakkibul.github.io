@@ -194,7 +194,7 @@
     };
     r.addEventListener("input", () => set(+r.value));
     set(1);
-    hint(r, { host: r.parentElement, x: 0.56, y: 0.5, events: ["pointerdown", "input"] });
+    hint(r, { host: r.parentElement, x: 0.2, y: 0.5, events: ["pointerdown", "input"] });   // left of the slider: clear of the savings line under it
     // first view: a small group forms by itself
     onFirstView(root, () => { let v = 1; const t = setInterval(() => { v++; r.value = v; set(v); if (v >= 6) clearInterval(t); }, 260); });
   };
@@ -226,7 +226,7 @@
       { type: "image", src: SD + "steps.jpg", ar: 2385 / 1168, cap: { n: "05", t: "Three steps to save money" } },
       { type: "text", span: 0.56, init: (root) => {
           root.querySelectorAll(".pv-sw").forEach((sw) => sw.addEventListener("click", () => { navigator.clipboard?.writeText(sw.dataset.hex).catch(() => {}); sw.classList.add("is-copied"); setTimeout(() => sw.classList.remove("is-copied"), 1100); }));
-          const gsw = root.querySelector(".pv-guide__sw"); hint(gsw.querySelector(".pv-sw"), { host: gsw, trigger: gsw, x: 0.75, y: 0.6 });
+          const gsw = root.querySelector(".pv-guide__sw"); hint(gsw.querySelector(".pv-sw"), { host: gsw, trigger: gsw, x: 0.45, y: 0.6 });   // between the colour name and its code
           hint(root.querySelector(".pv-guide__card"), { x: 0.6, y: 0.55 });
           tilt(root);
         }, html: `
