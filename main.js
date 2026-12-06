@@ -1603,7 +1603,7 @@ if (IS_HOME) {
   // by itself to the reel (or back up to the card) and the card flies exactly with it, so it never hangs halfway.
   // while it glides, fingers and wheel can't pull it back mid-air
   const GO = 0.03, touchOnly = matchMedia("(hover: none)").matches;
-  let flightTarget = 0, flightP = 0, side = 0, gliding = false, glideSafety = 0;
+  let flightTarget = 0, flightP = 0, side = 0, gliding = false, glideSafety = 0, fingerDown = false;
   const easeOut = (t) => 1 - Math.pow(1 - t, 2.4);
   const endGlide = () => {
     clearTimeout(glideSafety);
@@ -1616,7 +1616,9 @@ if (IS_HOME) {
     const to = toSide ? flightST.end : flightST.start;
     gliding = true; side = toSide;
     if (touchOnly) document.documentElement.classList.add("is-gliding");   // stops the finger's own scroll and fling
-    const dur = 1.15;
+    // phones: the glide only finishes what the finger started, so it takes as long as the distance left
+    const left = Math.abs(to - scrollY) / Math.max(1, flightST.end - flightST.start);
+    const dur = touchOnly ? 0.55 + 0.75 * Math.min(1, left) : 1.15;
     glideSafety = setTimeout(endGlide, dur * 1000 + 400);
     lenis.scrollTo(to, { duration: dur, easing: easeOut, lock: true, force: true, onComplete: endGlide });
   };
@@ -1628,6 +1630,9 @@ if (IS_HOME) {
       if (gliding) { flightP = p; return; }           // glued to the page while it glides: no lag
       if (p <= 0.001) side = 0;
       else if (p >= 0.999) side = 1;
+      // phones: while the finger is down the card simply follows it (no fight with the finger);
+      // the glide takes over the moment the finger lets go, or straight away if the page is coasting
+      else if (touchOnly && fingerDown) { /* wait for the finger to lift */ }
       else if (side === 0 && p > GO) glide(1);
       else if (side === 1 && p < 1 - GO) glide(0);
       // a jump (menu link, ?to=) lands straight away
@@ -1640,13 +1645,35 @@ if (IS_HOME) {
       if (p > 0.001 && p < 0.999 && !gliding) requestAnimationFrame(() => glide(side));
     },
   });
+  if (touchOnly) {
+    addEventListener("touchstart", () => { fingerDown = true; }, { passive: true });
+    const lift = () => {
+      fingerDown = false;
+      if (gliding) return;
+      const p = flightST.progress;
+      if (p <= 0.001 || p >= 0.999) return;
+      // let go inside the flight: finish the trip in the direction the finger was going
+      glide(side === 0 ? (p > GO ? 1 : 0) : (p < 1 - GO ? 0 : 1));
+    };
+    addEventListener("touchend", lift, { passive: true });
+    addEventListener("touchcancel", lift, { passive: true });
+  }
   // reel title: faint words drift in and settle, travelling together with the card
+  // (phones: the words stay hidden while the card flies and appear a moment after it lands)
+  const titleFrom = touchOnly ? 0 : 0.25;
   const reelTitle = gsap.timeline({ paused: true })
-    .fromTo("#reelLeft", { xPercent: 40, opacity: 0.25 }, { xPercent: 0, opacity: 1, ease: "none" }, 0)
-    .fromTo("#reelRight", { xPercent: -40, opacity: 0.25 }, { xPercent: 0, opacity: 1, ease: "none" }, 0)
+    .fromTo("#reelLeft", { xPercent: 40, opacity: titleFrom }, { xPercent: 0, opacity: 1, ease: "none" }, 0)
+    .fromTo("#reelRight", { xPercent: -40, opacity: titleFrom }, { xPercent: 0, opacity: 1, ease: "none" }, 0)
     .fromTo(".reel__play", { scale: 0.3, opacity: 0 }, { scale: 1, opacity: 1, ease: "none" }, 0.55);
-  reelTitle.progress(flightP);
-  let shownP = -1;
+  reelTitle.progress(touchOnly ? (flightP >= 0.999 ? 1 : 0) : flightP);
+  let shownP = -1, titleIn = flightP >= 0.999, titleTw = null;
+  const phoneTitle = (p) => {
+    const on = p >= 0.999;
+    if (on === titleIn) return;
+    titleIn = on; titleTw?.kill();
+    titleTw = on ? gsap.to(reelTitle, { progress: 1, duration: 1.7, delay: 0.3, ease: "power1.inOut" })
+                 : gsap.to(reelTitle, { progress: 0, duration: 0.35, ease: "power1.in" });
+  };
   // one render per frame, on the ticker: keeps the flying card glued to the layout while scrolling
   gsap.ticker.add((time, dms) => {
     if (flightP !== flightTarget) {
@@ -1654,7 +1681,10 @@ if (IS_HOME) {
       flightP += (flightTarget - flightP) * k;
       if (Math.abs(flightTarget - flightP) < 0.0008) flightP = flightTarget;
     }
-    if (flightP !== shownP) { shownP = flightP; setFlight(flightP); reelTitle.progress(flightP); }
+    if (flightP !== shownP) {
+      shownP = flightP; setFlight(flightP);
+      if (touchOnly) phoneTitle(flightP); else reelTitle.progress(flightP);
+    }
     if (flying) flyer?.render(flightP);
   });
 
