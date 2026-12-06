@@ -1065,7 +1065,7 @@ const depthLayer = (() => {
     const img = media.querySelector("img"); if (!img) return;
     const e = { ready: false }; cards.set(media, e);
     try {
-      const d = new Image(); d.src = img.getAttribute("src").replace(/cover\.jpg$/, "depth.jpg");
+      const d = new Image(); d.src = img.getAttribute("src").replace(/thumb\.jpg$/, "thumb-depth.jpg").replace(/cover\.jpg$/, "depth.jpg");
       await Promise.all([d.decode(), img.decode()]);
       const pic = await shrink(img);
       e.texs = [tex(0, pic), tex(1, d)]; pic.close?.();
@@ -1490,7 +1490,8 @@ if (IS_HOME) {
     if (!tubeSegs) return;
     const mask = $("#tubeMask", tube);
     Object.entries({ x: -200, y: -200, width: W + 400, height: H + 400 }).forEach(([k, v]) => mask.setAttribute(k, v));
-    const N = 160, seg = tubeLen / N, ns = "http://www.w3.org/2000/svg";
+    // phones: fewer pieces, the same smooth colour run, much less to redraw per frame
+    const N = W < 900 ? 64 : 160, seg = tubeLen / N, ns = "http://www.w3.org/2000/svg";
     tubeSegs.textContent = "";
     for (let i = 0; i < N; i++) {
       const p = document.createElementNS(ns, "path");
@@ -1519,8 +1520,10 @@ if (IS_HOME) {
   function createFlyer() {
     const cv = $("#flyer");
     let r;
-    try { r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { return null; }
-    r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // phones: no MSAA and a lower resolution for this full-screen layer, so the card flies without dropped frames
+    const phone = innerWidth < 760;
+    try { r = new THREE.WebGLRenderer({ canvas: cv, antialias: !phone, alpha: true, powerPreference: "high-performance" }); } catch (e) { return null; }
+    r.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2));
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(30, 1, 1, 10000);
     const tex = new THREE.VideoTexture(cardVideo); tex.colorSpace = THREE.SRGBColorSpace;
@@ -1583,25 +1586,38 @@ if (IS_HOME) {
   }
 
   const flyerCanvas = $("#flyer");
-  let flying = false;
+  let flying = false, hidden = null, arrived = null;
+  // the page is only written when something actually changes, so reading the card's position each frame stays cheap
   const setFlight = (p) => {
     if (!flyer) { reel.classList.toggle("is-arrived", p > 0.5); return; }
     const inFlight = p > 0.001 && p < 0.999;
     // the reel box picks the film up at the same moment the flying card shows, so the landing is seamless
     if (inFlight && !flying) { tryPlay(cardVideo); try { reelVideo.currentTime = cardVideo.currentTime; } catch (e) {} tryPlay(reelVideo); }
+    if (inFlight !== flying) flyerCanvas.classList.toggle("is-on", inFlight);
     flying = inFlight;
-    flyerCanvas.classList.toggle("is-on", inFlight);
-    introCard.style.visibility = p > 0.001 ? "hidden" : "visible";
-    reel.classList.toggle("is-arrived", p >= 0.999);
-    if (inFlight) flyer.render(p);
+    const h = p > 0.001, a = p >= 0.999;
+    if (h !== hidden) { hidden = h; introCard.style.visibility = h ? "hidden" : "visible"; }
+    if (a !== arrived) { arrived = a; reel.classList.toggle("is-arrived", a); }
   };
+  // the flight follows the scroll through a soft, frame-rate independent ease (like the title's scrub),
+  // so a quick finger flick on a phone still gives a smooth flight instead of jumps
+  let flightTarget = 0, flightP = 0;
   const flightST = ScrollTrigger.create({
-    trigger: reel, start: "top 92%", end: "top 14%", scrub: 0.7,
-    onUpdate: (self) => setFlight(self.progress),
-    onRefresh: (self) => setFlight(self.progress),
+    trigger: reel, start: "top 92%", end: "top 14%",
+    // a jump (menu link, ?to=) lands straight away; normal scrolling eases
+    onUpdate: (self) => { if (Math.abs(self.progress - flightTarget) > 0.5) flightP = self.progress; flightTarget = self.progress; },
+    onRefresh: (self) => { flightTarget = flightP = self.progress; setFlight(flightP); },
   });
-  // keep the flying card glued to the layout while smooth-scrolling
-  gsap.ticker.add(() => { if (flying) flyer?.render(flightST.progress); });
+  // one render per frame, on the ticker: keeps the flying card glued to the layout while scrolling
+  gsap.ticker.add((time, dms) => {
+    if (flightP !== flightTarget) {
+      const k = 1 - Math.exp(-Math.min(dms, 100) / 1000 * 7);
+      flightP += (flightTarget - flightP) * k;
+      if (Math.abs(flightTarget - flightP) < 0.0008) flightP = flightTarget;
+      setFlight(flightP);
+    }
+    if (flying) flyer?.render(flightP);
+  });
 
   // reel title: faint words drift in and settle
   gsap.timeline({ scrollTrigger: { trigger: reel, start: "top 92%", end: "top 14%", scrub: 0.7 } })

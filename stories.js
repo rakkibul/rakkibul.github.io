@@ -31,6 +31,31 @@ window.PV_STORIES = (() => {
     t.addEventListener("pointerleave", () => { t.style.transform = ""; });
   });
 
+  /* ---------- a big, see-through pointer that shows where to click; gone after the first try ---------- */
+  // hint(target, { x, y, host, trigger, events })
+  //   x, y     where on the target, as a fraction of its size
+  //   host     where the pointer lives (use when the target clips its own content)
+  //   trigger  what has to be used for it to go (default: the target)
+  //   events   which events count as "used" (default: a press or a key)
+  const HINT = `<span class="pd-hint" aria-hidden="true"><i></i><i></i><svg viewBox="0 0 24 24"><path d="M5 3l14 7.2-6.1 1.6L10 18z"/></svg></span>`;
+  const hint = (target, o = {}) => {
+    if (!target) return;
+    const host = o.host || target, trig = o.trigger || target, x = o.x ?? 0.6, y = o.y ?? 0.6;
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    host.insertAdjacentHTML("beforeend", HINT);
+    const h = host.lastElementChild;
+    const place = () => {
+      if (host === target) { h.style.left = x * 100 + "%"; h.style.top = y * 100 + "%"; return; }
+      let l = 0, t = 0, e = target;   // layout offsets of the target inside the host
+      while (e && e !== host) { l += e.offsetLeft; t += e.offsetTop; e = e.offsetParent; }
+      h.style.left = l + target.offsetWidth * x + "px"; h.style.top = t + target.offsetHeight * y + "px";
+    };
+    place(); onFirstView(host, place, 0.01);
+    let gone = false;
+    const done = () => { if (gone) return; gone = true; h.classList.add("is-gone"); setTimeout(() => h.remove(), 500); };
+    (o.events || ["pointerdown", "keydown"]).forEach((ev) => trig.addEventListener(ev, done, { once: true }));
+  };
+
   /* ---------- 3D flip cards: lean towards the pointer with a moving light, click to flip ---------- */
   const flipInit = (root) => {
     const cards = [...root.querySelectorAll(".pv-flip")];
@@ -49,6 +74,7 @@ window.PV_STORIES = (() => {
         clearTimeout(c._ft); c._ft = setTimeout(() => c.classList.remove("is-flipping"), 950);
       });
     });
+    hint(cards[0], { x: 0.7, y: 0.62 });
     // the first time the cards arrive, one flips over and back to show what they do
     onFirstView(root, () => {
       setTimeout(() => cards[0]?.classList.add("is-flipped"), 900);
@@ -75,6 +101,7 @@ window.PV_STORIES = (() => {
     };
     const go = (v) => { target = Math.max(0, Math.min(100, v)); if (!raf) raf = requestAnimationFrame(draw); };
     cut = 100; go(100);
+    hint(stage, { x: 0.62, y: 0.62, events: ["pointermove", "pointerdown"] });
     stage.addEventListener("pointermove", (e) => { const r = stage.getBoundingClientRect(); go(((e.clientX - r.left) / r.width) * 100); });
     stage.addEventListener("pointerleave", () => go(50));
     // first time it's seen: the outlines draw themselves, then the colour sweeps in to the middle
@@ -100,6 +127,7 @@ window.PV_STORIES = (() => {
     view.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") to(true); });
     view.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") to(false); });
     view.addEventListener("click", () => to(!down));
+    hint(view, { host: frame, x: 0.62, y: 0.5, events: ["pointerenter", "pointerdown"] });
     // a first peek so people see that it moves
     onFirstView(view, () => { setTimeout(() => { if (!down) { to(true, 900); setTimeout(() => { if (frame.classList.contains("is-scrolling") && !view.matches(":hover")) to(false); }, 1200); } }, 700); });
   };
@@ -115,6 +143,7 @@ window.PV_STORIES = (() => {
     </div>`;
   const annInit = (root) => {
     const pins = [...root.querySelectorAll(".pv-pin")];
+    hint(pins[0], { x: 0.6, y: 0.6, trigger: root, events: ["pointerdown"] });
     pins.forEach((p) => p.addEventListener("click", () => { const on = !p.classList.contains("is-open"); pins.forEach((q) => q.classList.remove("is-open")); p.classList.toggle("is-open", on); }));
     // the numbers pop in one after another when the screen arrives
     onFirstView(root, () => pins.forEach((p, i) => setTimeout(() => p.classList.add("is-in"), 250 + i * 180)), 0.4);
@@ -128,7 +157,7 @@ window.PV_STORIES = (() => {
   }));
 
   // shared with stories-more.js (the other projects)
-  window.PV_KIT = { onFirstView, tilt, browser, browserInit, annotated, annInit, counters };
+  window.PV_KIT = { onFirstView, tilt, browser, browserInit, annotated, annInit, counters, hint };
 
   const mark = (cls = "") => `<img class="pv-mk ${cls}" src="${C}mark.png" alt="" draggable="false">`;
   const logo = (cls = "") => `<img class="pv-lg ${cls}" src="${C}logo.png" alt="" draggable="false">`;
@@ -223,6 +252,7 @@ window.PV_STORIES = (() => {
               navigator.clipboard?.writeText(sw.dataset.hex).catch(() => {});
               sw.classList.add("is-copied"); setTimeout(() => sw.classList.remove("is-copied"), 1100);
             }));
+            const sws = root.querySelector(".pv-sys__colors"); hint(sws.querySelector(".pv-sw"), { host: sws, trigger: sws, x: 0.8, y: 0.6 });
             const ratio = root.querySelector(".pv-ratio"); onFirstView(ratio, () => ratio.classList.add("is-in"), 0.6);
             tilt(root);
           }, html: `

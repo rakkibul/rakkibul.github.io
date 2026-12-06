@@ -92,6 +92,17 @@
     ]
    },
    {
+    "slug": "prodomo",
+    "bg": "#181715",
+    "text": "#f5efe6",
+    "hl": "#d97757",
+    "url": "https://www.behance.net/mdrakkibul",
+    "story": ["Prodomo is a multi-timer app: every task keeps its own clock, all on one screen."],
+    "services": ["Logo Design", "Brand Identity", "UX Research", "UI Design", "PWA"],
+    "links": [["Behance", "https://www.behance.net/mdrakkibul"], ["Dribbble", "https://dribbble.com/rakkibul_islam"]],
+    "media": [{ "src": "assets/work/prodomo/thumb.jpg", "ar": 1.6 }]
+   },
+   {
     "slug": "real-estate",
     "bg": "#0c1626",
     "text": "#eef3f8",
@@ -437,6 +448,7 @@
   // name + card colours of every project, so all 7 work even when a page shows only some of the cards
   // (home shows 4, projects.html shows all). Projects are matched to cards by slug, not by position.
   const CARDS = {
+    "prodomo": ["Prodomo", "#181715", "#d97757"],
     "consultancy-firm": ["Consultancy Firm", "#13161a", "#2a8f57"],
     "real-estate": ["Real Estate Landing", "#0d1a2a", "#a4e34a"],
     "sharedeal": ["ShareDeal", "#4bab25", "#b5e39a"],
@@ -540,7 +552,8 @@
     pv.style.setProperty("--pv-cta-fill", p.hl); pv.style.setProperty("--pv-cta-fill-ink", lum(p.hl) > 0.6 ? "#111" : "#fff");
     document.documentElement.style.setProperty("--pv-hl-now", p.hl);
     document.documentElement.style.setProperty("--pv-bg-now", p.bg);
-    el.title.textContent = p.title;
+    if (p.logo) el.title.innerHTML = `<span class="pv__logo pv__logo--${p.slug}" role="img" aria-label="${p.title}"><i></i><i></i></span>`;
+    else el.title.textContent = p.title;
     document.title = `${p.title} — Prottoy`;            // the browser tab names the open project
     el.desc.innerHTML = p.story.map((s) => `<p>${s}</p>`).join("");
     $("ul", el.services).innerHTML = p.services.map((s) => `<li>${s}</li>`).join("");
@@ -609,8 +622,8 @@
     } else {
       const pad = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pad")) || 16;
       const gap = 16;
-      el.prevBtn.style.top = el.meta.offsetTop + el.meta.offsetHeight + 28 + "px";
-      let yPos = el.meta.offsetTop + el.meta.offsetHeight + 100;
+      el.prevBtn.style.top = el.meta.offsetTop - 44 + "px";   // on phones the previous-project link sits first, above the title
+      let yPos = el.meta.offsetTop + el.meta.offsetHeight + 56;
       items.forEach((it) => {
         it.w = it.full ? vw : vw - pad * 2; it.x = it.full ? 0 : pad; it.y = yPos;
         if (it.kind === "text" && !it.span && it.ar) it.h = it.w / it.ar;   // framed screens keep their shape
@@ -971,14 +984,27 @@
   ["touchstart", "touchmove"].forEach((t) => pv.addEventListener(t, (e) => e.stopPropagation(), { passive: true }));
   let drag = null;
   pv.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || e.target.closest("a, button, input, [data-nodrag]")) return;
-    drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId, onPreview: el.preview.contains(e.target), tap: e.target.closest("[data-tap]"),
-      touch: e.pointerType !== "mouse", v: 0, t: performance.now() };
+    if (e.button !== 0) return;
+    const piece = e.target.closest("a, button, input, [data-nodrag]");
+    // on phones a finger that starts on a button or an interactive piece can still scroll the page:
+    // it waits to see the gesture first; a tap stays a tap, an up/down swipe scrolls (sliders keep their own drag)
+    const fingerOnPhone = S.vertical && e.pointerType !== "mouse";
+    if (piece && !(fingerOnPhone && !e.target.closest("input"))) return;
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, id: e.pointerId, onPreview: el.preview.contains(e.target), tap: e.target.closest("[data-tap]"),
+      touch: e.pointerType !== "mouse", v: 0, t: performance.now(), pending: !!piece };
     S.touching = drag.touch;
-    pv.setPointerCapture(e.pointerId);
+    if (!drag.pending) pv.setPointerCapture(e.pointerId);
   });
   pv.addEventListener("pointermove", (e) => {
     if (!drag) return;
+    if (drag.pending) {
+      const tx = e.clientX - drag.sx, ty = e.clientY - drag.sy;
+      if (Math.abs(ty) > 8 && Math.abs(ty) > Math.abs(tx)) {        // an up/down swipe: the page takes over
+        drag.pending = false; drag.x = e.clientX; drag.y = e.clientY; drag.moved = 6; drag.tap = null;
+        try { pv.setPointerCapture(e.pointerId); } catch (_) {}
+      } else if (Math.abs(tx) > 8) { drag = null; S.touching = false; }   // sideways: leave it to the piece
+      return;
+    }
     const dx = drag.x - e.clientX, dy = drag.y - e.clientY;
     drag.x = e.clientX; drag.y = e.clientY;
     const d = S.vertical ? dy : (Math.abs(dx) > Math.abs(dy) ? dx : dy);
@@ -992,6 +1018,7 @@
   });
   const endDrag = (e) => {
     if (!drag) return;
+    if (drag.pending) { drag = null; S.touching = false; return; }   // it was a tap on a piece: its own click runs
     const wasClick = drag.moved < 6, endedOnPreview = drag.onPreview, tapEl = drag.tap;
     // finger lifted mid-swipe: keep gliding in that direction and ease to a stop, like native phone scrolling
     const fling = drag.touch && !wasClick && performance.now() - drag.t < 90 ? drag.v * 320 : 0;

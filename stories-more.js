@@ -13,7 +13,7 @@
 (() => {
   const K = window.PV_KIT;
   if (!K || !window.PV_STORIES) return;
-  const { onFirstView, tilt, browser, browserInit, annotated, annInit, counters } = K;
+  const { onFirstView, tilt, browser, browserInit, annotated, annInit, counters, hint } = K;
   const A = (slug) => `assets/work/${slug}/`;
 
   /* ---------- shared bits ---------- */
@@ -41,6 +41,7 @@
     const draw = () => { cut += (target - cut) * 0.12; top.style.clipPath = `inset(0 0 0 ${cut.toFixed(2)}%)`; knob.style.left = cut + "%"; raf = Math.abs(target - cut) > 0.05 ? requestAnimationFrame(draw) : 0; };
     const go = (v) => { target = Math.max(0, Math.min(100, v)); if (!raf) raf = requestAnimationFrame(draw); };
     go(100);
+    hint(knob, { trigger: box, x: 0.5, y: 0.5, events: ["pointermove", "pointerdown"] });
     box.addEventListener("pointermove", (e) => { const r = box.getBoundingClientRect(); go(((e.clientX - r.left) / r.width) * 100); });
     box.addEventListener("pointerleave", () => go(50));
     onFirstView(box, () => { go(8); setTimeout(() => go(50), 1300); });
@@ -84,6 +85,7 @@
       });
       n.textContent = c; n.classList.remove("is-pop"); void n.offsetWidth; n.classList.add("is-pop");
     };
+    const srch = root.querySelector(".pv-search"); hint(srch.querySelector(".pv-search__row button:nth-of-type(2)"), { host: srch, trigger: srch, x: 0.65, y: 0.6 });
     root.querySelectorAll(".pv-search__row").forEach((row) => row.addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return;
       row.querySelectorAll("button").forEach((x) => x.classList.toggle("is-on", x === b));
@@ -114,6 +116,7 @@
     const card = root.querySelector(".pv-pcard"), seg = root.querySelector(".pv-seg");
     const set = (v) => { card.className = "pv-pcard is-" + v; seg.querySelectorAll("button").forEach((b) => b.classList.toggle("is-on", b.dataset.v === v)); };
     seg.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { set(b.dataset.v); clearInterval(t); } });
+    hint(seg.querySelectorAll("button")[2], { host: seg, trigger: seg, x: 0.65, y: 0.6 });
     // cycles through the states by itself until someone picks one
     const order = ["default", "hover", "featured", "sold"]; let k = 0, t = 0;
     whileVisible(card, () => { clearInterval(t); t = setInterval(() => set(order[++k % order.length]), 1800); }, () => clearInterval(t));
@@ -150,10 +153,9 @@
         cap: { n: "04", t: "Properties grid" } },
       { type: "text", span: 0.52, init: variantsInit, html: variantsHTML },
       { type: "image", src: RE + "reviews.jpg", ar: 2400 / 1611, cap: { n: "06", t: "Real voices, in a carousel" } },
-      { type: "image", src: RE + "contact.jpg", ar: 2400 / 960, cap: { n: "07", t: "Contact in three fields" } },
-      { type: "text", ar: 1.28, init: browserInit, html: browser("vistaspace.com", RE + "page-full.jpg"), cap: { n: "08", t: "The whole page" } },
+      { type: "text", ar: 1.28, init: browserInit, html: browser("vistaspace.com", RE + "page-full.jpg"), cap: { n: "07", t: "The whole page" } },
       { type: "text", span: 0.32, html: `
-        ${head("09 — Delivered", "A premium landing page, built on a system.")}
+        ${head("08 — Delivered", "A premium landing page, built on a system.")}
         ${chips(["Landing page", "Component variants", "Responsive", "Figma"])}
         <a class="pv-link" href="https://www.figma.com/design/UQQ0xSI5j4UDedarRxVdVA/VistaSpace--Real-Estate-Landing-Page?node-id=6018-8030&t=Ejslk200j5YDQKJv-1" target="_blank" rel="noopener">Open the Figma file <span>↗</span></a>` },
     ],
@@ -192,6 +194,7 @@
     };
     r.addEventListener("input", () => set(+r.value));
     set(1);
+    hint(r, { host: r.parentElement, x: 0.56, y: 0.5, events: ["pointerdown", "input"] });
     // first view: a small group forms by itself
     onFirstView(root, () => { let v = 1; const t = setInterval(() => { v++; r.value = v; set(v); if (v >= 6) clearInterval(t); }, 260); });
   };
@@ -223,6 +226,8 @@
       { type: "image", src: SD + "steps.jpg", ar: 2385 / 1168, cap: { n: "05", t: "Three steps to save money" } },
       { type: "text", span: 0.56, init: (root) => {
           root.querySelectorAll(".pv-sw").forEach((sw) => sw.addEventListener("click", () => { navigator.clipboard?.writeText(sw.dataset.hex).catch(() => {}); sw.classList.add("is-copied"); setTimeout(() => sw.classList.remove("is-copied"), 1100); }));
+          const gsw = root.querySelector(".pv-guide__sw"); hint(gsw.querySelector(".pv-sw"), { host: gsw, trigger: gsw, x: 0.75, y: 0.6 });
+          hint(root.querySelector(".pv-guide__card"), { x: 0.6, y: 0.55 });
           tilt(root);
         }, html: `
         ${head("06 — Brand guideline", "A system future products can grow from.")}
@@ -262,6 +267,7 @@
     let i = 0, t = 0, user = false;
     const go = (k) => { i = (k + OTP.length) % OTP.length; btns.forEach((b, j) => b.classList.toggle("is-on", j === i)); imgs.forEach((im, j) => { im.classList.toggle("is-on", j === i); im.classList.toggle("is-past", j < i); }); };
     btns.forEach((b) => b.addEventListener("click", () => { user = true; clearInterval(t); go(+b.dataset.i); }));
+    const steps = root.querySelector(".pv-flow__steps"); hint(btns[1], { host: steps, trigger: steps, x: 0.7, y: 0.6 });
     go(0);
     whileVisible(root.querySelector(".pv-flow"), () => { if (!user) { clearInterval(t); t = setInterval(() => go(i + 1), 1700); } }, () => clearInterval(t));
   };
@@ -308,6 +314,7 @@
     let i = 0, t = 0, user = false;
     const go = (k) => { i = k % STAGES.length; btns.forEach((b, j) => b.classList.toggle("is-on", j === i)); imgs.forEach((im, j) => im.classList.toggle("is-on", j === i)); };
     btns.forEach((b) => b.addEventListener("click", () => { user = true; clearInterval(t); root.classList.add("is-user"); go(+b.dataset.i); }));
+    const tl = root.querySelector(".pv-tabs__list"); hint(btns[1], { host: tl, trigger: tl, x: 0.7, y: 0.3 });
     go(0);
     whileVisible(root.querySelector(".pv-tabs"), () => { if (!user) { clearInterval(t); t = setInterval(() => go(i + 1), 3200); } }, () => clearInterval(t));
   };
@@ -368,6 +375,7 @@
     };
     box.addEventListener("pointermove", (e) => { const r = box.getBoundingClientRect(); tx = ((e.clientX - r.left) / r.width - 0.5) * 2; ty = ((e.clientY - r.top) / r.height - 0.5) * 2; user = true; box.classList.add("is-user"); });
     box.addEventListener("pointerleave", () => { user = false; t0 = performance.now(); });
+    hint(box, { x: 0.55, y: 0.6, events: ["pointermove", "pointerdown"] });
     whileVisible(box, () => { if (!raf) raf = requestAnimationFrame(loop); }, () => { cancelAnimationFrame(raf); raf = 0; });
   };
   const travella = {
@@ -434,6 +442,7 @@
       setTimeout(() => { c.classList.remove("is-out"); order = [...order.slice(1), order[0]]; paint(); }, 420);
     }));
     paint();
+    const deck = cards[0].parentElement; hint(cards[0], { host: deck, trigger: deck, x: 0.6, y: 0.55 });
   };
   const portfolio = {
     meta: {
