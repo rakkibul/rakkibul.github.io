@@ -22,6 +22,8 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
+/* phones: while the reel glides into place the finger can't drag the page back halfway */
+html.is-gliding, html.is-gliding body { overflow: hidden; touch-action: none; }
 
 body {
   background: var(--bg);

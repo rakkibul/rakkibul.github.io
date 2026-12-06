@@ -1599,59 +1599,64 @@ if (IS_HOME) {
     if (h !== hidden) { hidden = h; introCard.style.visibility = h ? "hidden" : "visible"; }
     if (a !== arrived) { arrived = a; reel.classList.toggle("is-arrived", a); }
   };
-  // the flight follows the scroll through a soft, frame-rate independent ease (like the title's scrub),
-  // so a quick finger flick on a phone still gives a smooth flight instead of jumps
-  let flightTarget = 0, flightP = 0;
+  // a small scroll into the flight takes over, like the next-project move in a case study: the page glides on
+  // by itself to the reel (or back up to the card) and the card flies exactly with it, so it never hangs halfway.
+  // while it glides, fingers and wheel can't pull it back mid-air
+  const GO = 0.03, touchOnly = matchMedia("(hover: none)").matches;
+  let flightTarget = 0, flightP = 0, side = 0, gliding = false, glideSafety = 0;
+  const easeOut = (t) => 1 - Math.pow(1 - t, 2.4);
+  const endGlide = () => {
+    clearTimeout(glideSafety);
+    if (!gliding) return;
+    gliding = false;
+    document.documentElement.classList.remove("is-gliding");
+  };
+  const glide = (toSide) => {
+    if (!lenis || gliding) return;
+    const to = toSide ? flightST.end : flightST.start;
+    gliding = true; side = toSide;
+    if (touchOnly) document.documentElement.classList.add("is-gliding");   // stops the finger's own scroll and fling
+    const dur = 1.15;
+    glideSafety = setTimeout(endGlide, dur * 1000 + 400);
+    lenis.scrollTo(to, { duration: dur, easing: easeOut, lock: true, force: true, onComplete: endGlide });
+  };
   const flightST = ScrollTrigger.create({
     trigger: reel, start: "top 92%", end: "top 14%",
-    // a jump (menu link, ?to=) lands straight away; normal scrolling eases
-    onUpdate: (self) => { if (Math.abs(self.progress - flightTarget) > 0.5) flightP = self.progress; flightTarget = self.progress; },
-    onRefresh: (self) => { flightTarget = flightP = self.progress; setFlight(flightP); },
+    onUpdate: (self) => {
+      const p = self.progress;
+      flightTarget = p;
+      if (gliding) { flightP = p; return; }           // glued to the page while it glides: no lag
+      if (p <= 0.001) side = 0;
+      else if (p >= 0.999) side = 1;
+      else if (side === 0 && p > GO) glide(1);
+      else if (side === 1 && p < 1 - GO) glide(0);
+      // a jump (menu link, ?to=) lands straight away
+      if (Math.abs(p - flightP) > 0.5 && !gliding) flightP = p;
+    },
+    onRefresh: (self) => {
+      const p = self.progress;
+      flightTarget = flightP = p; side = p > 0.5 ? 1 : 0; setFlight(flightP);
+      // a resize (or a reload) that leaves it mid-air glides on to the nearer end
+      if (p > 0.001 && p < 0.999 && !gliding) requestAnimationFrame(() => glide(side));
+    },
   });
-  // stopping halfway leaves the card stuck mid-air, so once scrolling rests inside the flight the page
-  // glides on to the end of it (or back to the start when you were scrolling up)
-  let snapT = 0, snapping = false, fingerDown = false;
-  const snapFlight = () => {
-    if (fingerDown || snapping) return;
-    const p = flightST.progress;
-    if (p <= 0.02 || p >= 0.98) return;
-    const to = flightST.direction < 0 ? flightST.start : flightST.end;
-    snapping = true;
-    let safety = 0;
-    const done = () => { clearTimeout(safety); snapping = false; };
-    // a slow, soft glide (eases in and out, about as long as the distance needs) so it settles rather than jumps
-    const dur = Math.min(1.9, Math.max(1.2, Math.abs(to - scrollY) / 380));
-    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    // an interrupted glide never reports back, so the flag also clears itself once the glide's time is up
-    safety = setTimeout(done, dur * 1000 + 250);
-    if (lenis) lenis.scrollTo(to, { duration: dur, easing: ease, force: true, onComplete: done });
-    else scrollTo({ top: to, behavior: "smooth" });
-  };
-  const armSnap = () => { clearTimeout(snapT); snapT = setTimeout(snapFlight, 280); };
-  addEventListener("scroll", armSnap, { passive: true });
-  addEventListener("touchstart", () => {
-    fingerDown = true; clearTimeout(snapT);
-    // a finger that lands during the glide takes over right where the page is, without a jump
-    if (snapping) { snapping = false; lenis?.scrollTo(scrollY, { immediate: true, force: true }); }
-  }, { passive: true });
-  addEventListener("touchend", () => { fingerDown = false; armSnap(); }, { passive: true });
-  addEventListener("touchcancel", () => { fingerDown = false; armSnap(); }, { passive: true });
-  // one render per frame, on the ticker: keeps the flying card glued to the layout while scrolling
-  gsap.ticker.add((time, dms) => {
-    if (flightP !== flightTarget) {
-      const k = 1 - Math.exp(-Math.min(dms, 100) / 1000 * 7);
-      flightP += (flightTarget - flightP) * k;
-      if (Math.abs(flightTarget - flightP) < 0.0008) flightP = flightTarget;
-      setFlight(flightP);
-    }
-    if (flying) flyer?.render(flightP);
-  });
-
-  // reel title: faint words drift in and settle
-  gsap.timeline({ scrollTrigger: { trigger: reel, start: "top 92%", end: "top 14%", scrub: 0.7 } })
+  // reel title: faint words drift in and settle, travelling together with the card
+  const reelTitle = gsap.timeline({ paused: true })
     .fromTo("#reelLeft", { xPercent: 40, opacity: 0.25 }, { xPercent: 0, opacity: 1, ease: "none" }, 0)
     .fromTo("#reelRight", { xPercent: -40, opacity: 0.25 }, { xPercent: 0, opacity: 1, ease: "none" }, 0)
     .fromTo(".reel__play", { scale: 0.3, opacity: 0 }, { scale: 1, opacity: 1, ease: "none" }, 0.55);
+  reelTitle.progress(flightP);
+  let shownP = -1;
+  // one render per frame, on the ticker: keeps the flying card glued to the layout while scrolling
+  gsap.ticker.add((time, dms) => {
+    if (flightP !== flightTarget) {
+      const k = 1 - Math.exp(-Math.min(dms, 100) / 1000 * 9);
+      flightP += (flightTarget - flightP) * k;
+      if (Math.abs(flightTarget - flightP) < 0.0008) flightP = flightTarget;
+    }
+    if (flightP !== shownP) { shownP = flightP; setFlight(flightP); reelTitle.progress(flightP); }
+    if (flying) flyer?.render(flightP);
+  });
 
   // hover: "PLAY REEL" tickers on the edges
   reel.addEventListener("pointerenter", () => reel.classList.add("is-hover"));

@@ -934,6 +934,7 @@ body.is-project.pv-dark #trail { opacity: .55; }   /* quieter on dark pages, lik
 .pv__logo i { display: block; height: 100%; }
 .pv__logo i:first-child { aspect-ratio: 127.2 / 121.07; background: var(--pv-hl); -webkit-mask: url("assets/work/prodomo/mark.svg") center / contain no-repeat; mask: url("assets/work/prodomo/mark.svg") center / contain no-repeat; }
 .pv__logo i:last-child { height: 62%; aspect-ratio: 860 / 108.13; background: currentColor; -webkit-mask: url("assets/work/prodomo/wordmark.svg") center / contain no-repeat; mask: url("assets/work/prodomo/wordmark.svg") center / contain no-repeat; }
+.pv__preview .pv__logo i:first-child { background: var(--pv-next-hl); }   /* next-project panel: the mark in that project's colour */
 
 /* 02 — the problem, in words */
 .pd-prob { margin: -4px 0 16px; font-size: 14.5px; line-height: 1.5; color: color-mix(in srgb, var(--pv-text) 72%, transparent); }

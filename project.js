@@ -531,7 +531,7 @@
   /* =========================================================
      State
      ========================================================= */
-  const S = {
+  const S = { previewLift: 0,
     open: false, cur: 0, vertical: false,
     bg: 0, show: 0, hide: 0, content: 0, next: 0, over: 0,   // animation ratios 0..1
     scroll: 0, target: 0, max: 0, vel: 0, contentEnd: 0,
@@ -561,7 +561,10 @@
     $("ul", el.services).innerHTML = p.services.map((s) => `<li>${s}</li>`).join("");
     $("ul", el.links).innerHTML = p.links.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`).join("");
     el.cta.href = p.url; el.cta.target = "_blank"; el.cta.rel = "noopener";
-    el.previewTitle.textContent = n.title;
+    // a project with its own logo shows that logo in the next-project panel too, so it hands over without a swap
+    if (n.logo) el.previewTitle.innerHTML = `<span class="pv__logo pv__logo--${n.slug}" role="img" aria-label="${n.title}"><i></i><i></i></span>`;
+    else el.previewTitle.textContent = n.title;
+    pv.style.setProperty("--pv-next-hl", n.hl);
     const b = P[(i - 1 + P.length) % P.length];
     pv.style.setProperty("--pv-prev-bg", b.bg); pv.style.setProperty("--pv-prev-text", b.text); pv.style.setProperty("--pv-prev-hl", b.hl);
     el.prevTitle.textContent = b.title; el.prevName.textContent = b.title;
@@ -611,6 +614,7 @@
   function layout() {
     S.vw = innerWidth; S.vh = innerHeight;
     S.vertical = S.vw < 1000;
+    el.previewTitle.style.transform = ""; S._liftTf = "";   // the phone lift is set again below when needed
     pv.classList.toggle("is-vertical", S.vertical);
     const { vw, vh } = S;
     if (!S.vertical) {
@@ -645,6 +649,9 @@
       S.contentEnd = yPos + 32;
       S.max = Math.max(0, S.contentEnd + vh * 0.25 - vh);
       S.centerOffset = 0;
+      // phones only see a short strip of the next project, so its name waits just under NEXT PROJECT
+      // and glides to its usual place as the panel takes over
+      S.previewLift = Math.min(0, el.foot.offsetTop + el.foot.offsetHeight + 22 - el.previewTitle.offsetTop);
     }
     const r = S.vertical ? 0 : Math.min(16, Math.max(10, vw * 0.011));
     items.forEach((it) => {
@@ -768,6 +775,10 @@
     let f = Math.min(S.contentEnd - S.scroll, view);
     f = f + (0 - f) * quintInOut(S.next);
     el.preview.style.transform = vertical ? `translate3d(0,${f}px,0)` : `translate3d(${f}px,0,0)`;
+    if (vertical) {
+      const lt = `translate3d(0,${(S.previewLift * (1 - quintInOut(S.next))).toFixed(1)}px,0)`;
+      if (set(S, "liftTf", lt)) el.previewTitle.style.transform = lt;
+    }
     // hovering a panel/button fills its bar, so it reads as clickable
     const hk = 1 - Math.pow(1 - 0.12, dt * 60);
     S.hoverN += ((pv.classList.contains("hover-next") ? 1 : 0) - S.hoverN) * hk;
