@@ -96,7 +96,7 @@
     "bg": "#181715",
     "text": "#f5efe6",
     "hl": "#d97757",
-    "url": "https://www.behance.net/mdrakkibul",
+    "url": "https://rakkibul.github.io/prodomo/",
     "story": ["Prodomo is a multi-timer app: every task keeps its own clock, all on one screen."],
     "services": ["Logo Design", "Brand Identity", "UX Research", "UI Design", "PWA"],
     "links": [["Behance", "https://www.behance.net/mdrakkibul"], ["Dribbble", "https://dribbble.com/rakkibul_islam"]],

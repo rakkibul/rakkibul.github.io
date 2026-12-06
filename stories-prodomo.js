@@ -292,7 +292,7 @@
       story: ["<b>Prodomo</b> is a multi-timer app I designed end to end: <b>the logo, the brand and every screen.</b> Each task keeps its own clock, all on one calm screen."],
       services: ["Logo Design", "Brand Identity", "UX Research", "UI Design", "Design System"],
       links: [["Behance", "https://www.behance.net/mdrakkibul"], ["Dribbble", "https://dribbble.com/rakkibul_islam"]],
-      url: "https://www.behance.net/mdrakkibul",
+      url: "https://rakkibul.github.io/prodomo/",   // LAUNCH PROJECT opens the live app
       logo: true,   // the page title shows the Prodomo logo instead of plain text
     },
     media: [
