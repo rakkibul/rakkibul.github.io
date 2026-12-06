@@ -465,6 +465,18 @@ body.is-project .header .pill--light { background: #fff; }
 
 .pv-br__hint .on-touch { display: none; }
 @media (hover: none) { .pv-br__hint .on-hover { display: none; } .pv-br__hint .on-touch { display: inline; } }
+/* phones: round up / down buttons move the page inside the browser frame (the tap hint is not needed there) */
+.pv-br__go { display: none; }
+@media (hover: none) {
+  .pv-br__hint { display: none; }
+  .pv-br__go { position: absolute; right: 12px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(1, 17, 17, .82); color: #fff; box-shadow: 0 8px 20px rgba(0, 0, 0, .3); cursor: pointer; transition: transform .25s var(--ease), opacity .3s; }
+  .pv-br__go:active { transform: scale(.92); }
+  .pv-br__go--up { top: 50px; }
+  .pv-br__go--down { bottom: 12px; }
+  .pv-br__go svg { width: 20px; height: 20px; }
+  .pv-br__go path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+}
 
 /* the band behind the header is turned off everywhere: content scrolls freely under the logo and buttons */
 .pv__fade { display: none; position: absolute; left: 0; right: 0; top: 0; z-index: 4; height: calc(var(--header-h) + 28px); pointer-events: none;

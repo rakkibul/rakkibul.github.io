@@ -1608,6 +1608,34 @@ if (IS_HOME) {
     onUpdate: (self) => { if (Math.abs(self.progress - flightTarget) > 0.5) flightP = self.progress; flightTarget = self.progress; },
     onRefresh: (self) => { flightTarget = flightP = self.progress; setFlight(flightP); },
   });
+  // stopping halfway leaves the card stuck mid-air, so once scrolling rests inside the flight the page
+  // glides on to the end of it (or back to the start when you were scrolling up)
+  let snapT = 0, snapping = false, fingerDown = false;
+  const snapFlight = () => {
+    if (fingerDown || snapping) return;
+    const p = flightST.progress;
+    if (p <= 0.02 || p >= 0.98) return;
+    const to = flightST.direction < 0 ? flightST.start : flightST.end;
+    snapping = true;
+    let safety = 0;
+    const done = () => { clearTimeout(safety); snapping = false; };
+    // a slow, soft glide (eases in and out, about as long as the distance needs) so it settles rather than jumps
+    const dur = Math.min(1.9, Math.max(1.2, Math.abs(to - scrollY) / 380));
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    // an interrupted glide never reports back, so the flag also clears itself once the glide's time is up
+    safety = setTimeout(done, dur * 1000 + 250);
+    if (lenis) lenis.scrollTo(to, { duration: dur, easing: ease, force: true, onComplete: done });
+    else scrollTo({ top: to, behavior: "smooth" });
+  };
+  const armSnap = () => { clearTimeout(snapT); snapT = setTimeout(snapFlight, 280); };
+  addEventListener("scroll", armSnap, { passive: true });
+  addEventListener("touchstart", () => {
+    fingerDown = true; clearTimeout(snapT);
+    // a finger that lands during the glide takes over right where the page is, without a jump
+    if (snapping) { snapping = false; lenis?.scrollTo(scrollY, { immediate: true, force: true }); }
+  }, { passive: true });
+  addEventListener("touchend", () => { fingerDown = false; armSnap(); }, { passive: true });
+  addEventListener("touchcancel", () => { fingerDown = false; armSnap(); }, { passive: true });
   // one render per frame, on the ticker: keeps the flying card glued to the layout while scrolling
   gsap.ticker.add((time, dms) => {
     if (flightP !== flightTarget) {

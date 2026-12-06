@@ -114,20 +114,28 @@ window.PV_STORIES = (() => {
       <div class="pv-br__bar"><i></i><i></i><i></i><span>${url}</span></div>
       <div class="pv-br__view" data-tap><img src="${src}" alt="" draggable="false" decoding="async"></div>
       <span class="pv-br__hint"><b>↕</b><span class="on-hover">Hover to scroll the page</span><span class="on-touch">Tap to scroll the page</span></span>
+      <button type="button" class="pv-br__go pv-br__go--up" aria-label="Back to the top of the page"><svg viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg></button>
+      <button type="button" class="pv-br__go pv-br__go--down" aria-label="Scroll down the page"><svg viewBox="0 0 24 24"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></svg></button>
     </div>`;
   const browserInit = (root) => {
     const view = root.querySelector(".pv-br__view"), img = view.querySelector("img"), frame = root.querySelector(".pv-br");
-    let down = false;
-    const to = (on, speed = 260) => {
+    let down = false, lastType = "mouse";
+    const touchOnly = matchMedia("(hover: none)").matches;
+    const to = (on, speed = 260, upSpeed = 0) => {
       const dist = Math.max(0, img.offsetHeight - view.clientHeight);
-      img.style.transitionDuration = on ? `${(dist / speed).toFixed(2)}s` : "1.1s";
+      img.style.transitionDuration = on ? `${(dist / speed).toFixed(2)}s` : upSpeed ? `${(dist / upSpeed).toFixed(2)}s` : "1.1s";
       img.style.transform = `translate3d(0,${on ? -dist : 0}px,0)`;
       frame.classList.toggle("is-scrolling", on); down = on;
     };
     view.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") to(true); });
     view.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") to(false); });
-    view.addEventListener("click", () => to(!down));
-    hint(view, { host: frame, x: 0.62, y: 0.5, events: ["pointerenter", "pointerdown"] });
+    // phones: the page inside is moved with the up / down buttons only (no tap or finger scroll on the picture)
+    view.addEventListener("pointerdown", (e) => { lastType = e.pointerType; });
+    view.addEventListener("click", () => { if (touchOnly || lastType === "touch") return; to(!down); });
+    frame.querySelector(".pv-br__go--down").addEventListener("click", () => to(true, 220));
+    frame.querySelector(".pv-br__go--up").addEventListener("click", () => to(false, 0, 520));
+    if (touchOnly) hint(frame.querySelector(".pv-br__go--down"), { host: frame, x: 0.5, y: 0.5, events: ["pointerdown"] });
+    else hint(view, { host: frame, x: 0.62, y: 0.5, events: ["pointerenter", "pointerdown"] });
     // a first peek so people see that it moves
     onFirstView(view, () => { setTimeout(() => { if (!down) { to(true, 900); setTimeout(() => { if (frame.classList.contains("is-scrolling") && !view.matches(":hover")) to(false); }, 1200); } }, 700); });
   };
@@ -144,7 +152,19 @@ window.PV_STORIES = (() => {
   const annInit = (root) => {
     const pins = [...root.querySelectorAll(".pv-pin")];
     hint(pins[0], { x: 0.6, y: 0.6, trigger: root, events: ["pointerdown"] });
-    pins.forEach((p) => p.addEventListener("click", () => { const on = !p.classList.contains("is-open"); pins.forEach((q) => q.classList.remove("is-open")); p.classList.toggle("is-open", on); }));
+    // a note never runs past the picture's edge (or the screen's): it slides sideways just enough to fit
+    const fitTip = (p) => {
+      const tip = p.querySelector(".pv-tip"), box = p.closest(".pv-ann") || root;
+      tip.style.translate = "";
+      const a = box.getBoundingClientRect(), t = tip.getBoundingClientRect();
+      const L = Math.max(a.left, 0) + 8, R = Math.min(a.right, innerWidth) - 8;
+      const dx = t.left < L ? L - t.left : t.right > R ? Math.max(R - t.right, L - t.left) : 0;
+      if (dx) tip.style.translate = `${Math.round(dx)}px 0`;
+    };
+    pins.forEach((p) => {
+      p.addEventListener("click", () => { const on = !p.classList.contains("is-open"); pins.forEach((q) => q.classList.remove("is-open")); p.classList.toggle("is-open", on); if (on) fitTip(p); });
+      p.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") fitTip(p); });
+    });
     // the numbers pop in one after another when the screen arrives
     onFirstView(root, () => pins.forEach((p, i) => setTimeout(() => p.classList.add("is-in"), 250 + i * 180)), 0.4);
   };
