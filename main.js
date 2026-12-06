@@ -1310,20 +1310,23 @@ if (IS_HOME) {
     box.appendChild(v);
     return v;
   };
+  // ONE film for the card, the flying card and the reel box: it is simply moved into the reel box when the card
+  // lands and back into the card when it leaves, so it never restarts, never seeks and never stops on the way
   const cardVideo = makePreview(introCard);
-  const reelVideo = makePreview(reelMedia);
   const tryPlay = (v) => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
-  // play only while on screen (saves battery); some phones need a tap before muted video may start
+  // play only while its box is on screen (saves battery); some phones need a tap before muted video may start
   const onScreen = new Set();
-  const previewIO = new IntersectionObserver((entries) => entries.forEach((e) => {
-    const v = e.target.querySelector("video");
-    if (!v) return;
-    if (e.isIntersecting) { onScreen.add(v); tryPlay(v); } else { onScreen.delete(v); v.pause(); }
-  }), { rootMargin: "200px" });
+  let filmFlying = false;                              // while the card flies the film must keep running, wherever its box is
+  const filmOnScreen = () => filmFlying || onScreen.has(cardVideo.parentNode);
+  const previewIO = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) onScreen.add(e.target); else onScreen.delete(e.target); });
+    if (filmOnScreen()) tryPlay(cardVideo); else cardVideo.pause();
+  }, { rootMargin: "200px" });
   previewIO.observe(introCard); previewIO.observe(reelMedia);
-  // safety net: a fast jump-scroll can leave an on-screen preview paused, so nudge it back on
-  setInterval(() => { if (!document.hidden) onScreen.forEach((v) => { if (v.paused) tryPlay(v); }); }, 1000);
-  addEventListener("pointerdown", () => [cardVideo, reelVideo].forEach((v) => { if (v.paused) tryPlay(v); }), { once: true, passive: true });
+  // safety net: a fast jump-scroll can leave the on-screen film paused, so nudge it back on
+  setInterval(() => { if (!document.hidden && filmOnScreen() && cardVideo.paused) tryPlay(cardVideo); }, 1000);
+  addEventListener("pointerdown", () => { if (cardVideo.paused) tryPlay(cardVideo); }, { once: true, passive: true });
+  const filmTo = (box) => { if (cardVideo.parentNode !== box) { box.appendChild(cardVideo); tryPlay(cardVideo); } };
 
   // ticker text for the reel edges
   $$(".ticker__track").forEach((t) => { t.innerHTML = Array(16).fill("<span><b>▶▶▶</b>PLAY REEL</span>").join(""); });
@@ -1589,15 +1592,16 @@ if (IS_HOME) {
   let flying = false, hidden = null, arrived = null;
   // the page is only written when something actually changes, so reading the card's position each frame stays cheap
   const setFlight = (p) => {
-    if (!flyer) { reel.classList.toggle("is-arrived", p > 0.5); return; }
+    if (!flyer) { reel.classList.toggle("is-arrived", p > 0.5); filmTo(p > 0.5 ? reelMedia : introCard); return; }
     const inFlight = p > 0.001 && p < 0.999;
-    // the reel box picks the film up at the same moment the flying card shows, so the landing is seamless
-    if (inFlight && !flying) { tryPlay(cardVideo); try { reelVideo.currentTime = cardVideo.currentTime; } catch (e) {} tryPlay(reelVideo); }
+    // the film moves into the reel box the moment the card lands (see filmTo), so the landing is seamless
+    filmFlying = inFlight;
+    if (inFlight && !flying) { filmTo(introCard); tryPlay(cardVideo); }   // the flying card shows the film as it runs
     if (inFlight !== flying) flyerCanvas.classList.toggle("is-on", inFlight);
     flying = inFlight;
     const h = p > 0.001, a = p >= 0.999;
     if (h !== hidden) { hidden = h; introCard.style.visibility = h ? "hidden" : "visible"; }
-    if (a !== arrived) { arrived = a; reel.classList.toggle("is-arrived", a); }
+    if (a !== arrived) { arrived = a; filmTo(a ? reelMedia : introCard); reel.classList.toggle("is-arrived", a); }
   };
   // a small scroll into the flight takes over, like the next-project move in a case study: the page glides on
   // by itself to the reel (or back up to the card) and the card flies exactly with it, so it never hangs halfway.
